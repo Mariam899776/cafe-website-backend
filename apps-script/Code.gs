@@ -19,7 +19,8 @@ function sheet_() {
   sh.setFrozenRows(1);
   var rule = SpreadsheetApp.newDataValidation().requireValueInList(['New', 'Confirmed', 'Cancelled'], true).build();
   sh.getRange(2, 11, 1000, 1).setDataValidation(rule);
-  sh.getRange('D2:E1001').setNumberFormat('@');
+  sh.getRange('D:E').setNumberFormat('@');
+  sh.getRange('J:J').setNumberFormat('@');
   props.setProperty('SHEET_ID', ss.getId());
   return sh;
 }
@@ -76,6 +77,7 @@ function doPost(e) {
   }
   try {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (b.action) return admin_(b);
     if (b.website) return json_({ok: true, booking: {id: 'CC-000000'}}); // honeypot field, bots only
     if (throttled_()) return json_({ok: false, error: 'Too many requests, please try again later.'});
     var v = validate_(b);
@@ -83,7 +85,7 @@ function doPost(e) {
     var sh = sheet_();
     var id = 'CC-' + (100000 + Math.floor(Math.random() * 900000));
     var now = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd HH:mm');
-    sh.appendRow([id, now, v.typeName, v.date, v.time, v.hours || 'Full day', v.people, v.total, v.name, "'" + v.phone, 'New']);
+    sh.appendRow([id, now, v.typeName, v.date, v.time, v.hours || 'Full day', v.people, v.total, v.name, v.phone, 'New']);
     v.id = id;
     try {
       var to = Session.getEffectiveUser().getEmail();
@@ -101,6 +103,103 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+// ---------- Admin (password protected, used by admin.html on the site) ----------
+function sha_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s).map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+}
+function secret_() {
+  var p = PropertiesService.getScriptProperties();
+  var s = p.getProperty('SECRET');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SECRET', s); }
+  return s;
+}
+function token_() {
+  var exp = String(Date.now() + 12 * 3600 * 1000);
+  var sig = Utilities.computeHmacSha256Signature('t' + exp, secret_()).map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+  return exp + '.' + sig;
+}
+function tokenOk_(t) {
+  t = String(t || '');
+  var i = t.indexOf('.');
+  if (i < 1) return false;
+  var exp = t.slice(0, i);
+  if (Number(exp) < Date.now()) return false;
+  return t === exp + '.' + Utilities.computeHmacSha256Signature('t' + exp, secret_()).map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+}
+function failsLocked_() { return parseInt(CacheService.getScriptCache().get('fails') || '0', 10) >= 10; }
+function addFail_() {
+  var c = CacheService.getScriptCache();
+  c.put('fails', String(parseInt(c.get('fails') || '0', 10) + 1), 900);
+}
+function hasPw_() { return !!PropertiesService.getScriptProperties().getProperty('ADMIN_HASH'); }
+function setPw_(pw) {
+  var p = PropertiesService.getScriptProperties();
+  var salt = Utilities.getUuid();
+  p.setProperty('ADMIN_SALT', salt);
+  p.setProperty('ADMIN_HASH', sha_(salt + pw));
+}
+function pwOk_(pw) {
+  var p = PropertiesService.getScriptProperties();
+  var salt = p.getProperty('ADMIN_SALT'), h = p.getProperty('ADMIN_HASH');
+  return !!h && sha_(salt + String(pw || '')) === h;
+}
+function admin_(b) {
+  var a = b.action, cache = CacheService.getScriptCache();
+  if (a === 'state') return json_({ok: true, configured: hasPw_()});
+  if (a === 'setup_request') {
+    if (hasPw_()) return json_({ok: false, error: 'Admin password is already set.'});
+    if (cache.get('setupreq')) return json_({ok: false, error: 'Please wait a minute before asking for another code.'});
+    cache.put('setupreq', '1', 60);
+    var code = String(100000 + Math.floor(Math.random() * 900000));
+    cache.put('setupcode', sha_(code), 900);
+    MailApp.sendEmail({to: Session.getEffectiveUser().getEmail(), subject: 'Coffee Corner admin setup code', body: 'Your setup code is ' + code + '. It works for 15 minutes. If you did not ask for it, ignore this email.', name: 'Coffee Corner'});
+    return json_({ok: true});
+  }
+  if (a === 'setup') {
+    if (hasPw_()) return json_({ok: false, error: 'Admin password is already set.'});
+    if (failsLocked_()) return json_({ok: false, error: 'Too many attempts. Try again in 15 minutes.'});
+    var pw = String(b.password || '');
+    if (pw.length < 8) return json_({ok: false, error: 'Password must be at least 8 characters.'});
+    var want = cache.get('setupcode');
+    if (!want || sha_(String(b.code || '').trim()) !== want) { addFail_(); return json_({ok: false, error: 'Wrong or expired code.'}); }
+    setPw_(pw);
+    cache.remove('setupcode');
+    return json_({ok: true, token: token_()});
+  }
+  if (a === 'login') {
+    if (failsLocked_()) return json_({ok: false, error: 'Too many attempts. Try again in 15 minutes.'});
+    if (!pwOk_(b.password)) { addFail_(); return json_({ok: false, error: 'Wrong password.'}); }
+    return json_({ok: true, token: token_()});
+  }
+  if (!tokenOk_(b.token)) return json_({ok: false, error: 'auth'});
+  var sh = sheet_();
+  if (a === 'list') {
+    var vals = sh.getDataRange().getValues(), out = [];
+    for (var i = vals.length - 1; i >= 1 && out.length < 500; i--) {
+      var r = vals[i];
+      if (!r[0]) continue;
+      out.push({id: String(r[0]), createdAt: String(r[1]), typeName: String(r[2]), date: String(r[3]), time: String(r[4]), hours: r[5] === 'Full day' ? 0 : Number(r[5]), people: Number(r[6]), total: Number(r[7]), name: String(r[8]), phone: String(r[9]), status: String(r[10] || 'New').toLowerCase()});
+    }
+    return json_({ok: true, bookings: out});
+  }
+  if (a === 'status') {
+    var st = {new: 'New', confirmed: 'Confirmed', cancelled: 'Cancelled'}[String(b.status)];
+    if (!st) return json_({ok: false, error: 'Bad status.'});
+    var ids = sh.getRange(1, 1, sh.getLastRow(), 1).getValues();
+    for (var j = 1; j < ids.length; j++) {
+      if (String(ids[j][0]) === String(b.id)) { sh.getRange(j + 1, 11).setValue(st); return json_({ok: true}); }
+    }
+    return json_({ok: false, error: 'Booking not found.'});
+  }
+  return json_({ok: false, error: 'Unknown action.'});
+}
+
+// Forgot the admin password? Run this once from the editor, then open the admin page to set a new one.
+function resetAdminPassword() {
+  PropertiesService.getScriptProperties().deleteProperty('ADMIN_HASH');
 }
 
 function doGet() {
