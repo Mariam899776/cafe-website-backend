@@ -1,0 +1,10 @@
+const IMG={a:'img/latte.jpg',b:'img/workspace.jpg'};
+CC.dict.h1a=['قهوة بتصحّيك','Coffee that wakes you up'];CC.dict.h1b=['ومكان يركّزك','A place that focuses you'];
+CC.dict.hp=['مشروبات متحمصة صح، حلويات طازة، ومساحة عمل وروم للمذاكرة والاجتماعات.','Properly roasted drinks, fresh desserts, and a workspace and rooms for study and meetings.'];
+CC.dict.c_menu=['شوف المنيو','See the menu'];CC.dict.c_book=['احجز روم أو ترابيزة','Book a room or desk'];
+CC.dict.t_menu=['المنيو','Menu'];CC.dict.t_menu_d=['مشروبات وحلويات بالأسعار','Drinks and desserts with prices'];
+CC.dict.t_book=['حجز الروم والترابيزة','Room and desk booking'];CC.dict.t_book_d=['مذاكرة، شغل، اجتماعات','Study, work, meetings'];CC.dict.v_h=['زورونا','Visit us'];
+document.getElementById('t1').src=IMG.a;document.getElementById('t2').src=IMG.b;
+const w=['ESPRESSO','LATTE','CAPPUCCINO','COLD BREW','DESSERTS','STUDY SPACE','PRIVATE ROOMS'];
+document.getElementById('mq').textContent=(w.join('  ✦  ')+'  ✦  ').repeat(4);
+CC.init();

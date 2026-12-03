@@ -1,0 +1,10 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="admin.css"><title>Coffee Corner Admin</title></head><body>
+<header class="top"><a class="logo" href="index.html">☕ <b>COFFEE</b> CORNER <small>admin</small></a><nav><button id="out" type="button" class="btn ghost sm" hidden>Log out</button></nav></header>
+<main class="wrap">
+<form id="setup1" novalidate hidden><h2>First-time setup</h2><p class="lead">No admin password yet. We will email a 6-digit code to the cafe owner Google account.</p><p id="s1err" class="err"></p><button class="btn" type="submit">Email me a code</button></form>
+<form id="setup2" novalidate autocomplete="off" hidden><h2>Choose your admin password</h2><label>Code from the email<input id="code" inputmode="numeric" autocomplete="one-time-code"></label><label>New password (8+ characters)<input id="npw" type="password" autocomplete="new-password"></label><p id="s2err" class="err"></p><button class="btn" type="submit">Save password</button></form>
+<form id="login" novalidate autocomplete="off" hidden><h2>Admin login</h2><label>Password<input id="pw" type="password" autocomplete="current-password" required></label><p id="lerr" class="err"></p><button class="btn" type="submit">Log in</button></form>
+<section id="panel" hidden><h2>Bookings</h2><div class="filters" id="flt"></div><p id="empty" class="lead" hidden>No bookings yet.</p><div id="list" class="alist"></div></section>
+</main><script src="config.js"></script><script src="admin.js"></script></body></html>

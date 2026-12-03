@@ -1,0 +1,6 @@
+.alist{display:grid;gap:12px}.bk{background:var(--bk2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:6px}
+.bk .h{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.bk b{font-size:1.05rem}
+.st{padding:2px 12px;border-radius:999px;font-size:.8rem;font-weight:700}.st.new{background:#7a5a00}.st.confirmed{background:#14532d}.st.cancelled{background:#5b1620}
+.bk .acts{display:flex;gap:8px;flex-wrap:wrap}.sm{padding:6px 14px;font-size:.85rem}.bk a{color:#ff9db3}
+#login{max-width:380px}small{font-weight:400;color:var(--mut);margin-inline-start:6px}
+[hidden]{display:none!important}
