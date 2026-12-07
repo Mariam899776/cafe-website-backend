@@ -4,5 +4,33 @@
 <header class="top"><a class="logo" href="index.html">☕ <b>COFFEE</b> CORNER <small>admin</small></a><nav><button id="out" type="button" class="btn ghost sm" hidden>Log out</button></nav></header>
 <main class="wrap">
 <form id="login" novalidate autocomplete="off"><h2>Admin login</h2><label>Password<input id="pw" type="password" autocomplete="current-password" required></label><p id="lerr" class="err"></p><button class="btn" type="submit">Log in</button></form>
-<section id="panel" hidden><h2>Bookings</h2><div class="filters" id="flt"></div><p id="empty" class="lead" hidden>No bookings yet.</p><div id="list" class="alist"></div></section>
+
+<section id="panel" hidden>
+  <nav class="tabs" id="tabs"><button type="button" data-t="bookings" class="on">Bookings</button><button type="button" data-t="menu">Menu &amp; prices</button><button type="button" data-t="info">Cafe info</button></nav>
+
+  <div id="tab-bookings" class="tabpane on">
+    <h2>Bookings</h2><div class="filters" id="flt"></div><p id="empty" class="lead" hidden>No bookings yet.</p><div id="list" class="alist"></div>
+  </div>
+
+  <div id="tab-menu" class="tabpane">
+    <h2>Menu &amp; prices</h2>
+    <p class="lead">What you change here is what customers see on the menu page, prices included.</p>
+    <div id="items" class="alist"></div>
+    <div class="acts"><button id="addItem" type="button" class="btn sm ghost">+ Add item</button></div>
+    <p id="merr" class="err"></p>
+    <div class="acts"><button id="saveMenu" type="button" class="btn">Save menu</button></div>
+  </div>
+
+  <div id="tab-info" class="tabpane">
+    <h2>Cafe info</h2>
+    <form id="infoForm" class="alist" novalidate autocomplete="off">
+      <label>Opening hours<input id="iHours" type="text" maxlength="120"></label>
+      <label>Address<input id="iAddress" type="text" maxlength="120"></label>
+      <label>Phone / WhatsApp<input id="iPhone" type="text" maxlength="30"></label>
+      <label>Note under the menu<input id="iNote" type="text" maxlength="160"></label>
+      <p id="ierr" class="err"></p>
+      <div class="acts"><button class="btn" type="submit">Save info</button></div>
+    </form>
+  </div>
+</section>
 </main><script src="admin.js"></script></body></html>
