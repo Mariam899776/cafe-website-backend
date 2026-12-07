@@ -3,3 +3,15 @@
 .st{padding:2px 12px;border-radius:999px;font-size:.8rem;font-weight:700}.st.new{background:#7a5a00}.st.confirmed{background:#14532d}.st.cancelled{background:#5b1620}
 .bk .acts{display:flex;gap:8px;flex-wrap:wrap}.sm{padding:6px 14px;font-size:.85rem}.bk a{color:#ff9db3}
 #login{max-width:380px}small{font-weight:400;color:var(--mut);margin-inline-start:6px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.tabs button{font:inherit;padding:9px 14px;border-radius:99px;border:1px solid #ddd;background:#fff;cursor:pointer}
+.tabs button.on{background:#7a3e5c;border-color:#7a3e5c;color:#fff}
+.tabpane{display:none}.tabpane.on{display:block}
+.mi{padding:14px}
+.mi .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mi .three{display:grid;grid-template-columns:90px 130px 130px;gap:8px;margin-top:8px}
+.mi input,.mi select{font:inherit;padding:8px 10px;border:1px solid #ddd;border-radius:8px;width:100%;box-sizing:border-box}
+.chk{display:flex;align-items:center;gap:6px;font-size:.9rem}
+#infoForm label{display:block;margin-bottom:12px;font-size:.9rem;color:#666}
+#infoForm input{display:block;width:100%;box-sizing:border-box;margin-top:5px;font:inherit;padding:10px;border:1px solid #ddd;border-radius:8px;color:#222}
+@media(max-width:640px){.mi .two,.mi .three{grid-template-columns:1fr}}
