@@ -2,12 +2,45 @@
 // Coffee Corner: zero-dependency Node server (static site + booking API + admin + email alerts)
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),tls=require('tls'),zlib=require('zlib');
 const PORT=process.env.PORT||3000,PUB=path.join(__dirname,'public');
-const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data'),DB=path.join(DATA_DIR,'bookings.json');
+const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data'),DB=path.join(DATA_DIR,'bookings.json'),CONTENT=path.join(DATA_DIR,'content.json');
 const ADMIN_PASSWORD=process.env.ADMIN_PASSWORD||'';
 const SECRET=process.env.SESSION_SECRET||crypto.createHash('sha256').update('cc|'+ADMIN_PASSWORD).digest('hex');
 const SMTP_USER=process.env.SMTP_USER||'',SMTP_PASS=process.env.SMTP_PASS||'',ALERT_TO=process.env.ALERT_TO||'';
 fs.mkdirSync(DATA_DIR,{recursive:true});
 let bookings=[];try{bookings=JSON.parse(fs.readFileSync(DB,'utf8'))}catch(e){}
+// menu + cafe info the owner edits in the admin page
+const DEFAULT_CONTENT={items:[
+ {en:'Espresso',ar:'إسبريسو',img:'espresso',cat:'hot',price:45,available:true},
+ {en:'Cappuccino',ar:'كابتشينو',img:'cappuccino',cat:'hot',price:65,available:true},
+ {en:'Latte',ar:'لاتيه',img:'latte',cat:'hot',price:70,available:true},
+ {en:'Mint Tea',ar:'شاي بالنعناع',img:'tea',cat:'hot',price:35,available:true},
+ {en:'Iced Coffee',ar:'آيس كوفي',img:'icedcoffee',cat:'cold',price:75,available:true},
+ {en:'Fresh Orange Juice',ar:'عصير برتقال فريش',img:'juice',cat:'cold',price:55,available:true},
+ {en:'Strawberry Smoothie',ar:'سموذي فراولة',img:'juice',cat:'cold',price:70,available:true},
+ {en:'Chocolate Cake',ar:'كيكة شوكولاتة',img:'cake',cat:'sweet',price:80,available:true},
+ {en:'Cheesecake',ar:'تشيز كيك',img:'cheesecake',cat:'sweet',price:75,available:true},
+ {en:'Croissant',ar:'كرواسون',img:'croissant',cat:'sweet',price:45,available:true},
+ {en:'Chocolate Chip Cookies',ar:'كوكيز شوكولاتة',img:'cookies',cat:'sweet',price:40,available:true}],
+ info:{hours:'Every day 8 AM to midnight',address:'10th of Ramadan',phone:'',note:'All prices in EGP'}};
+const IMGS=['espresso','latte','cappuccino','icedcoffee','tea','juice','cake','cheesecake','croissant','cookies',''];
+let content=DEFAULT_CONTENT;try{const c=JSON.parse(fs.readFileSync(CONTENT,'utf8'));if(c&&Array.isArray(c.items))content=c}catch(e){}
+function saveContent(){const t=CONTENT+'.tmp';fs.writeFileSync(t,JSON.stringify(content,null,1));fs.renameSync(t,CONTENT)}
+function cleanContent(input){
+  const txt=(v,n)=>String(v==null?'':v).replace(/[\r\n\t]+/g,' ').trim().slice(0,n);
+  if(!input||!Array.isArray(input.items))return 'Bad content.';
+  if(input.items.length>120)return 'Too many items.';
+  const items=[];
+  for(const it of input.items){
+    const en=txt(it.en,60),ar=txt(it.ar,60),price=Number(it.price);
+    if(!en&&!ar)return 'Every item needs a name.';
+    if(!Number.isFinite(price)||price<0||price>100000)return 'Bad price for '+(en||ar)+'.';
+    if(!['hot','cold','sweet'].includes(it.cat))return 'Bad category for '+(en||ar)+'.';
+    const img=IMGS.includes(it.img)?it.img:'';
+    items.push({en,ar,img,cat:it.cat,price:Math.round(price*100)/100,available:it.available!==false});
+  }
+  const i=input.info||{};
+  return {items,info:{hours:txt(i.hours,120),address:txt(i.address,120),phone:txt(i.phone,30),note:txt(i.note,160)}};
+}
 function save(){const t=DB+'.tmp';fs.writeFileSync(t,JSON.stringify(bookings));fs.renameSync(t,DB)}
 const TYPES={desk:{name:'Shared-space desk',h:40,max:4},day:{name:'Desk, full day',d:200,max:4},room:{name:'Private room',h:150,max:8}};
 const MIME={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.ico':'image/x-icon'};
@@ -74,9 +107,16 @@ async function api(req,res,u){
     return send(res,200,{ok:true},{'Set-Cookie':cookie(mkToken(),43200)});
   }
   if(u==='/api/admin/logout'&&m==='POST')return send(res,200,{ok:true},{'Set-Cookie':cookie('',0)});
+  if(u==='/api/content'&&m==='GET')return send(res,200,{items:content.items.filter(i=>i.available),info:content.info});
   if(u.startsWith('/api/admin/')){
     if(!authed(req))return send(res,401,{error:'Not logged in.'});
     if(u==='/api/admin/bookings'&&m==='GET')return send(res,200,{bookings:bookings.slice().reverse()});
+    if(u==='/api/admin/content'&&m==='GET')return send(res,200,content);
+    if(u==='/api/admin/content'&&m==='PUT'){
+      if(!/^application\/json/.test(req.headers['content-type']||''))return send(res,415,{error:'Bad request.'});
+      const clean=cleanContent(await body(req));if(typeof clean==='string')return send(res,400,{error:clean});
+      content=clean;saveContent();return send(res,200,content);
+    }
     const mm=/^\/api\/admin\/bookings\/([A-Za-z0-9-]+)\/status$/.exec(u);
     if(mm&&m==='POST'){if(!/^application\/json/.test(req.headers['content-type']||''))return send(res,415,{error:'Bad request.'});
       const b=await body(req);if(!['new','confirmed','cancelled'].includes(b.status))return send(res,400,{error:'Bad status.'});
