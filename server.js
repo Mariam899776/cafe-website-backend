@@ -47,6 +47,8 @@ const MIME={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
 const HDR={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Strict-Transport-Security':'max-age=31536000','Permissions-Policy':'camera=(),microphone=(),geolocation=()',
  'Content-Security-Policy':"default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"};
 // rate limiting
+// Rate limiting: a list of hit times per key, and a cleanup every ten minutes so the
+// map cannot grow forever. Returns false once the key has used its allowance.
 const hits=new Map();function limit(key,max,ms){const n=Date.now(),a=(hits.get(key)||[]).filter(t=>n-t<ms);if(a.length>=max){hits.set(key,a);return false}a.push(n);hits.set(key,a);return true}
 setInterval(()=>{const n=Date.now();for(const[k,a]of hits){if(!a.some(t=>n-t<3600e3))hits.delete(k)}},600e3).unref();
 const ip=r=>(r.headers['x-forwarded-for']||r.socket.remoteAddress||'').split(',')[0].trim();
@@ -54,13 +56,22 @@ function send(res,code,obj,extra){const b=JSON.stringify(obj);res.writeHead(code
 function body(req){return new Promise((ok,no)=>{let d='';req.on('data',c=>{d+=c;if(d.length>10000){no(new Error('big'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(d||'{}'))}catch(e){no(e)}});req.on('error',no)})}
 // sessions
 function sign(v){return crypto.createHmac('sha256',SECRET).update(v).digest('hex')}
+// A session is just the expiry time plus a signature made with the server secret, so
+// it cannot be edited in the browser. No session table is needed.
 function mkToken(){const exp=Date.now()+12*3600e3;return exp+'.'+sign('s'+exp)}
+// Reads the cookie, checks the expiry, and compares the signature in constant time.
 function authed(req){const m=/(?:^|;\s*)cc_admin=([^;]+)/.exec(req.headers.cookie||'');if(!m||!ADMIN_PASSWORD)return false;const[e,s]=m[1].split('.');if(!e||!s||+e<Date.now())return false;const x=sign('s'+e);return x.length===s.length&&crypto.timingSafeEqual(Buffer.from(x),Buffer.from(s))}
+// The admin password is compared through a hash so the comparison takes the same time
+// whatever was typed.
 function pwOk(p){if(!ADMIN_PASSWORD||typeof p!=='string')return false;const a=crypto.createHash('sha256').update(p).digest(),b=crypto.createHash('sha256').update(ADMIN_PASSWORD).digest();return crypto.timingSafeEqual(a,b)}
 const cookie=(v,age)=>'cc_admin='+v+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age='+age;
 // booking
 function pad(n){return String(n).padStart(2,'0')}
+// Today in Cairo, whatever timezone the server runs in, so a booking is never judged
+// against the wrong day.
 function cairoToday(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return p}
+// One function checks every booking field and returns either the clean booking or a
+// message to show the customer.
 function validate(b){
   const t=TYPES[b.type];if(!t)return'Invalid booking type.';
   const name=String(b.name||'').replace(/[\r\n\t]+/g,' ').trim();if(name.length<2||name.length>60)return'Please enter your name.';
@@ -94,6 +105,7 @@ async function api(req,res,u){
   const m=req.method;
   try{
   if(u==='/api/bookings'&&m==='POST'){
+    // Ten booking attempts per address per hour, and only JSON bodies are accepted.
     if(!limit('b'+ip(req),10,3600e3))return send(res,429,{error:'Too many requests, try again later.'});
     if(!/^application\/json/.test(req.headers['content-type']||''))return send(res,415,{error:'Bad request.'});
     const v=validate(await body(req));if(typeof v==='string')return send(res,400,{error:v});
@@ -101,6 +113,7 @@ async function api(req,res,u){
     return send(res,201,{booking:{id:bk.id,typeName:bk.typeName,date:bk.date,time:bk.time,hours:bk.hours,people:bk.people,total:bk.total}});
   }
   if(u==='/api/admin/login'&&m==='POST'){
+    // Eight attempts per address every fifteen minutes, so a password cannot be guessed.
     if(!limit('l'+ip(req),8,900e3))return send(res,429,{error:'Too many attempts.'});
     if(!/^application\/json/.test(req.headers['content-type']||''))return send(res,415,{error:'Bad request.'});
     const b=await body(req);if(!pwOk(b.password))return send(res,401,{error:'Wrong password.'});
@@ -108,6 +121,7 @@ async function api(req,res,u){
   }
   if(u==='/api/admin/logout'&&m==='POST')return send(res,200,{ok:true},{'Set-Cookie':cookie('',0)});
   if(u==='/api/content'&&m==='GET')return send(res,200,{items:content.items.filter(i=>i.available),info:content.info});
+  // Everything under /api/admin needs the cookie before it does anything else.
   if(u.startsWith('/api/admin/')){
     if(!authed(req))return send(res,401,{error:'Not logged in.'});
     if(u==='/api/admin/bookings'&&m==='GET')return send(res,200,{bookings:bookings.slice().reverse()});
