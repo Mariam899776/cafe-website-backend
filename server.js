@@ -51,7 +51,9 @@ const HDR={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer
 // map cannot grow forever. Returns false once the key has used its allowance.
 const hits=new Map();function limit(key,max,ms){const n=Date.now(),a=(hits.get(key)||[]).filter(t=>n-t<ms);if(a.length>=max){hits.set(key,a);return false}a.push(n);hits.set(key,a);return true}
 setInterval(()=>{const n=Date.now();for(const[k,a]of hits){if(!a.some(t=>n-t<3600e3))hits.delete(k)}},600e3).unref();
-const ip=r=>(r.headers['x-forwarded-for']||r.socket.remoteAddress||'').split(',')[0].trim();
+// The address the proxy appended. A caller can type anything into x-forwarded-for, and
+// the proxy puts the real address at the end, so only the last entry is used.
+const ip=r=>{const p=String(r.headers['x-forwarded-for']||'').split(',').map(x=>x.trim()).filter(Boolean);return p.length?p[p.length-1]:(r.socket.remoteAddress||'')};
 function send(res,code,obj,extra){const b=JSON.stringify(obj);res.writeHead(code,Object.assign({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},HDR,extra||{}));res.end(b)}
 function body(req){return new Promise((ok,no)=>{let d='';req.on('data',c=>{d+=c;if(d.length>10000){no(new Error('big'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(d||'{}'))}catch(e){no(e)}});req.on('error',no)})}
 // sessions
@@ -151,9 +153,11 @@ function serve(req,res,u){
   if(c.gz&&/gzip/.test(req.headers['accept-encoding']||'')){h['Content-Encoding']='gzip';res.writeHead(200,h);return res.end(c.gz)}
   res.writeHead(200,h);res.end(c.raw);
 }
-http.createServer((req,res)=>{
+const server=http.createServer((req,res)=>{
   let u;try{u=decodeURIComponent(new URL(req.url,'http://x').pathname)}catch(e){res.writeHead(400);return res.end()}
   if(u.startsWith('/api/'))return api(req,res,u);
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,HDR);return res.end()}
   serve(req,res,u);
-}).listen(PORT,()=>console.log('Coffee Corner on '+PORT+(ADMIN_PASSWORD?'':' (ADMIN_PASSWORD not set: admin disabled)')+(SMTP_USER?'':' (email alerts off)')));
+});
+if(require.main===module)server.listen(PORT,()=>console.log('Coffee Corner on '+PORT+(ADMIN_PASSWORD?'':' (ADMIN_PASSWORD not set: admin disabled)')+(SMTP_USER?'':' (email alerts off)')));
+module.exports={server,ip};
