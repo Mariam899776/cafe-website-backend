@@ -1,3 +1,10 @@
+> **This is the first version of the site, kept for reference.**
+>
+> The site in use is [`cafe-website`](https://github.com/Mariam899776/cafe-website), live at
+> https://cafe-website-murex.vercel.app. It has the same menu and booking pages, a real
+> Postgres database, server-checked prices and availability, and an owner dashboard, and it
+> runs on free hosting. This repository is the earlier Node-and-JSON-files version.
+
 # Coffee Corner
 
 Cafe website with a menu, workspace/room booking, an admin page and email alerts. Node.js, no dependencies. Bookings are saved to `DATA_DIR/bookings.json`; the menu and the cafe info are saved to `DATA_DIR/content.json`.
